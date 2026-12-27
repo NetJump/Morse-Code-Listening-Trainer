@@ -1,5 +1,7 @@
 # Morse Code Listening Trainer
 
+🎧 **[Try the live preview in your browser](https://netjump.github.io/Morse-Code-Listening-Trainer/morse-code-listening-trainer.html)** 🚀
+
 A small tool for practising Morse code **by ear** until it sticks. It plays characters, you type what you heard, and it keeps track of which ones you know well and which ones need more work.
 
 It only trains listening, not sending.
