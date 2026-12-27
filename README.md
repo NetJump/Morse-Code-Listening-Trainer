@@ -13,6 +13,12 @@ The whole tool is a single file: [`morse-code-listening-trainer.html`](morse-cod
 
 That's it. There is nothing to install and nothing is loaded from the internet, so it works completely offline. Feel free to copy it to a USB stick or pass it on to others. Only the links to the video course need a connection.
 
+## Use it on your phone
+
+The tool is mobile-friendly: the layout adapts to small screens, and you answer by tapping the on-screen keys, so you don't need a keyboard.
+
+Copy the file to your phone or tablet and open it **in a web browser**. The preview in some file managers and mail apps (for example on iPhone and iPad) may show the page without letting you train.
+
 ## Features
 
 - **Choose your characters:** switch letters, digits, umlauts and punctuation on or off, one by one or as a group.
@@ -75,7 +81,34 @@ The **Pause** button stops the sound and the clock.
 
 ## Your data
 
-Settings and statistics are stored only in your browser. Nothing is sent anywhere. Depending on the browser, they may be tied to the file's name and location, so moving or renaming the file, switching browsers or clearing browser data can make them disappear.
+Everything stays on your device. Nothing is sent anywhere, and there are no cookies and no account.
+
+### Where it is stored
+
+Your data is kept in the **local storage** of the browser you use, not in the HTML file itself. It is saved automatically after every change and every answer.
+
+| Entry | Content |
+|---|---|
+| `morse.settings` | Language, active characters, lesson, all settings, and which sections are collapsed |
+| `morse.stats` | Statistics per character and per day, and the mastery counters |
+
+The figures for the current **session** are not stored. They start at zero each time you open or reload the page.
+
+### When it is deleted
+
+- **Reset everything** permanently deletes all statistics. Your settings are kept.
+- **Reset session** only clears the figures for the current session.
+- **Clearing browser data** (site data or local storage) deletes settings and statistics.
+- **Private or incognito windows** usually discard everything when you close them.
+- **Automatic clean-up:** some browsers delete stored data by themselves, for example when storage runs low or when you have not opened the page for a while.
+
+Closing the browser, restarting the device or going offline does not normally delete anything.
+
+### When it seems to be gone
+
+Your data does not travel with the file. You start with the default settings and empty statistics when you use another browser, browser profile or device. Depending on the browser, this also happens when you move or rename the file. The old data is usually still there and reappears when you open the file under its previous name and location.
+
+To update the tool, replace the old file with the new one, using the same name and folder. This normally keeps your data.
 
 ## Contributing
 
