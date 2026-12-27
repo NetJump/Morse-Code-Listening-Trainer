@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morse Code Listening Trainer</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #e9ecef; --panel: #fbfcfd; --ink: #1b2229; --muted: #56616c; --line: #ccd3d9;
+  --accent: #1d4f8f; --on-accent: #fff; --soft: #e1e9f3;
+  --ok: #16803c; --ok-bg: #d9f2e1; --bad: #c42525; --bad-bg: #fbdfdd;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12161a; --panel: #1b2127; --ink: #e6eaee; --muted: #9ba7b3; --line: #36404a;
+    --accent: #8fbaf0; --on-accent: #0f1a28; --soft: #25354a;
+    --ok: #4cc777; --ok-bg: #173a25; --bad: #ff7d75; --bad-bg: #4a1f1e;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, "Segoe UI", sans-serif; }
+header, main { max-width: 1240px; margin: 0 auto; padding: 0 20px; }
+header { padding-top: 20px; padding-bottom: 14px; display: flex; flex-wrap: wrap; gap: 6px 24px; align-items: baseline; justify-content: space-between; }
+h1 { font-size: 1.4rem; margin: 0; }
+.by { margin: 2px 0 0; font-size: .78rem; color: var(--muted); }
+.by a { color: inherit; text-decoration: none; }
+.by a:hover, .by a:focus-visible { color: var(--accent); text-decoration: underline; }
+.top { display: flex; align-items: center; gap: 10px; }
+.lang { display: flex; }
+.lang button:first-child { border-radius: 7px 0 0 7px; }
+.lang button:last-child { border-radius: 0 7px 7px 0; margin-left: -1px; }
+.lang button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+h2 { font-size: 1.1rem; margin: 0; }
+h3 { font-size: .95rem; margin: 24px 0 8px; }
+main { display: grid; gap: 16px; padding-bottom: 40px; align-items: start; grid-template-columns: minmax(0, 1fr) 380px; }
+.col { display: grid; gap: 16px; min-width: 0; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; min-width: 0; }
+.head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.muted { color: var(--muted); font-size: .9rem; }
+.num { font-variant-numeric: tabular-nums; }
+
+button, select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 7px 13px; min-height: 38px; }
+button { cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.small { font-size: .87rem; padding: 4px 10px; min-height: 32px; }
+button.arm { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Trainer */
+#stage { border-width: 2px; transition: background-color .15s, border-color .15s; }
+#stage:focus { outline: none; }
+#stage.ok { background: var(--ok-bg); border-color: var(--ok); }
+#stage.bad { background: var(--bad-bg); border-color: var(--bad); }
+#status { min-height: 1.6em; font-size: 1.1rem; text-align: center; margin: 6px 0 12px; }
+#stage.ok #status { color: var(--ok); font-weight: 700; }
+#stage.bad #status { color: var(--bad); font-weight: 700; }
+#cells { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; min-height: 112px; align-items: center; }
+.cell { width: 74px; height: 100px; border: 2px solid var(--line); border-radius: 9px; background: var(--panel); display: flex; flex-direction: column; align-items: center; justify-content: center; font: 700 2.7rem/1 var(--mono); }
+.cell small { font: 600 .76rem/1.2 system-ui, sans-serif; margin-top: 7px; min-height: 1.2em; }
+.cell.cur { border-color: var(--accent); border-width: 3px; }
+.cell.ok { background: var(--ok); border-color: var(--ok); color: var(--panel); }
+.cell.bad { background: var(--bad); border-color: var(--bad); color: var(--panel); }
+.controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 18px 0; }
+#keypad { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+#keypad button { font: 600 1.1rem var(--mono); min-width: 44px; min-height: 44px; padding: 4px 8px; }
+.hint { text-align: center; margin: 14px 0 0; }
+kbd { font: .85em var(--mono); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; background: var(--panel); }
+#log { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 16px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); list-style: none; font: 600 1rem var(--mono); }
+#log .o { color: var(--ok); } #log .x { color: var(--bad); text-decoration: underline; }
+
+/* Legend */
+#legend { grid-column: 1 / -1; padding: 12px 18px; }
+#legend ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 4px 14px; margin: 0; padding: 0; list-style: none; }
+#legend li { display: flex; align-items: center; gap: 10px; min-height: 26px; }
+#legend b { font: 700 1.1rem var(--mono); width: 1.2ch; }
+.code { display: inline-flex; gap: 4px; }
+.code i { width: 6px; height: 6px; border-radius: 3px; background: var(--accent); }
+.code i.dah { width: 18px; }
+
+/* Character selection */
+.lesson { display: block; margin-top: 12px; }
+.lesson a { color: var(--accent); }
+.lesson select { display: block; width: 100%; margin-top: 5px; }
+.group { margin-top: 12px; }
+.group > div:first-child { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.chars { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 5px; }
+.chars button { font: 600 1.05rem var(--mono); padding: 0; min-height: 40px; color: var(--muted); }
+.chars button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+.chars button.out { background: var(--soft); border: 1px dashed var(--accent); color: var(--accent); }
+.chars button.out::after { content: "✓"; font-size: .7rem; vertical-align: super; }
+
+/* Settings */
+.set { margin-top: 14px; }
+.set label { display: flex; justify-content: space-between; gap: 12px; }
+.set output { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.set input[type=range] { width: 100%; accent-color: var(--accent); margin: 6px 0 0; height: 22px; }
+.set .muted { margin: 0; }
+.check { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; }
+.check input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--accent); flex: none; }
+
+/* Statistics */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 14px; }
+.tiles b { display: block; font-size: 1.55rem; line-height: 1.2; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-size: .83rem; line-height: 1.3; color: var(--muted); font-weight: 600; vertical-align: bottom; white-space: normal; }
+td:last-child { white-space: normal; }
+td:last-child span { display: inline-block; margin-right: 8px; white-space: nowrap; }
+th:first-child, td:first-child, th:last-child, td:last-child { text-align: left; }
+td:first-child { font: 700 1.15rem var(--mono); }
+.rate { display: inline-flex; align-items: center; gap: 9px; }
+.rate span:last-child { min-width: 3.1em; }
+.bar { width: 70px; height: 9px; border-radius: 5px; background: var(--bad); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--ok); }
+#days { display: flex; gap: 8px; align-items: flex-end; overflow-x: auto; }
+.day { text-align: center; font-size: .78rem; color: var(--muted); min-width: 44px; }
+.day div { height: 80px; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--line); margin: 3px 0; }
+.day i { display: block; width: 24px; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 2px; }
+
+@media (max-width: 900px) {
+  main { grid-template-columns: minmax(0, 1fr); padding: 0 12px 30px; }
+  .col { display: contents; }
+  #stage { order: 1; } #pChars { order: 2; } #pSet { order: 3; } #pStats { order: 4; }
+  .panel { padding: 14px; }
+  .cell { width: 56px; height: 82px; font-size: 2.1rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Morse Code Listening Trainer</h1>
+    <p class="by">von Valentin HB9HTV und Claude Code · <a href="https://www.youtube.com/playlist?list=PLZjVloEmSdLgGGT_exNDoXzmnV-q0zmET" target="_blank" rel="noopener">Danke an DL8MH für den top Videokurs</a></p>
+  </div>
+  <div class="muted num" id="sessionLine"></div>
+  <div class="top">
+    <button class="small" id="bLegend" aria-controls="legend"></button>
+    <div class="lang" role="group" aria-label="Sprache">
+      <button class="small" data-lang="de" lang="de" title="Deutsch">DE</button>
+      <button class="small" data-lang="en" lang="en" title="English">EN</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="panel" id="legend" aria-label="Legende der aktivierten Zeichen"></section>
+  <div class="col">
+    <section class="panel" id="stage" tabindex="-1" aria-label="Training">
+      <div id="status" role="status" aria-live="polite"></div>
+      <div id="cells"></div>
+      <div class="controls">
+        <button class="primary" id="bStart">Training starten</button>
+        <button id="bPause">Pause</button>
+        <button id="bReplay">Nochmals hören</button>
+        <button id="bCheck">Prüfen</button>
+      </div>
+      <div id="keypad" aria-label="Zeichen eingeben"></div>
+      <p class="muted hint">Tippe auf der Tastatur oder den Tasten oben.
+        <kbd>Leertaste</kbd> nicht erkannt · <kbd>⌫</kbd> löschen · <kbd>Enter</kbd> nochmals hören · <kbd>→</kbd> prüfen/weiter · <kbd>Esc</kbd> beenden</p>
+      <ul id="log" aria-label="Letzte Gruppen" hidden></ul>
+    </section>
+
+    <section class="panel" id="pStats">
+      <div class="head">
+        <h2>Statistik</h2>
+        <div>
+          <button class="small" id="bResetSession">Sitzung zurücksetzen</button>
+          <button class="small" id="bResetAll">Alles zurücksetzen</button>
+        </div>
+      </div>
+      <div class="tiles num" id="tiles"></div>
+      <div id="statBody">
+        <h3>Trefferquote pro Tag</h3>
+        <div id="days"></div>
+        <div class="head" style="margin:24px 0 6px">
+          <h3 style="margin:0">Pro Zeichen</h3>
+          <label class="muted">Sortierung
+            <select id="sort">
+              <option value="weak">Schwächste zuerst</option>
+              <option value="slow">Langsamste zuerst</option>
+              <option value="abc">Nach Zeichen</option>
+              <option value="n">Am meisten gehört</option>
+            </select>
+          </label>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead><tr><th data-en="Character">Zeichen</th><th>Gehört</th><th>Richtig</th><th>Falsch</th><th>Trefferquote</th><th>Ø Zeit</th><th id="thFast">Sicher</th><th>Bei Wdh. erkannt</th><th>Verwechselt mit</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </div>
+      <p class="muted" style="margin-bottom:0">Für die Trefferquote zählt nur der erste Versuch. Wiederholungen werden separat gezählt.
+        Ø Zeit ist der Durchschnitt aller Antworten, die im ersten Versuch richtig waren, gemessen ab dem ersten Abspielen.</p>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="panel" id="pChars">
+      <div class="head" style="margin-bottom:0"><h2>Zeichen</h2><span class="muted num" id="charCount"></span></div>
+      <p class="muted" style="margin:4px 0 0">Aktiviere nur, was du schon kennst. Beim Aktivieren wird das Zeichen vorgespielt.</p>
+      <label class="lesson">Lektion im <a href="https://www.youtube.com/playlist?list=PLZjVloEmSdLgGGT_exNDoXzmnV-q0zmET" target="_blank" rel="noopener">Videokurs von DL8MH</a>
+        <select id="lesson"></select>
+      </label>
+      <div id="groups"></div>
+      <button class="small" id="bInclude" style="margin-top:14px" hidden>Ausgeschlossene wieder aufnehmen</button>
+    </section>
+    <section class="panel" id="pSet">
+      <h2>Einstellungen</h2>
+      <div id="settings"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+'use strict';
+const MORSE = {
+  A:'.-',B:'-...',C:'-.-.',D:'-..',E:'.',F:'..-.',G:'--.',H:'....',I:'..',J:'.---',K:'-.-',L:'.-..',M:'--',
+  N:'-.',O:'---',P:'.--.',Q:'--.-',R:'.-.',S:'...',T:'-',U:'..-',V:'...-',W:'.--',X:'-..-',Y:'-.--',Z:'--..',
+  1:'.----',2:'..---',3:'...--',4:'....-',5:'.....',6:'-....',7:'--...',8:'---..',9:'----.',0:'-----',
+  'Ä':'.-.-','Ö':'---.','Ü':'..--',
+  '.':'.-.-.-',',':'--..--','?':'..--..','/':'-..-.','=':'-...-','+':'.-.-.','-':'-....-',':':'---...',
+  '@':'.--.-.','(':'-.--.',')':'-.--.-',"'":'.----.','"':'.-..-.'
+};
+const GROUPS = [
+  ['Buchstaben', [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']], ['Ziffern', [...'1234567890']],
+  ['Umlaute', [...'ÄÖÜ']], ['Satzzeichen', [...'.,?/=+-:@()\'"']]
+];
+const ORDER = GROUPS.flatMap(g => g[1]);
+// New characters per lesson in the course "Morsen lernen" by DL8MH (YouTube)
+const LESSONS = ['ESNO0', 'TQ', 'R5', 'UC', 'D9', 'AL', 'I8', 'X1', 'MY', 'J7', 'H4', 'GV', 'KF', 'Z3', 'B.', '6/', 'W2', 'P?', '', ''];
+const lessonChars = n => [...LESSONS.slice(0, n).join('')];
+const isLesson = n => { const l = lessonChars(n); return l.length === S.active.length && l.every(c => S.active.includes(c)); };
+const DEFAULTS = { lang:'en', lesson:4, active:lessonChars(4), wpm:20, eff:20, len:1, repeat:1, tone:600, vol:25, pause:1,
+  autoCheck:true, autoNext:true, slow:true, weak:true, playSol:true, excl:true, exN:10, exS:3, exReset:true, legend:false, sort:'weak' };
+
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const dec = v => S.lang === 'en' ? v.toFixed(1) : v.toFixed(1).replace('.', ',');
+const secs = ms => ms == null ? '–' : dec(ms / 1000) + ' s';
+const percent = v => v + (S.lang === 'en' ? '%' : ' %');
+const pct = (a, b) => b ? percent(Math.round(100 * a / b)) : '–';
+
+/* ---------- Language ----------
+   The German text is the key, {0}, {1} … are placeholders. */
+const EN = {
+  'von Valentin HB9HTV und Claude Code ·': 'by Valentin HB9HTV and Claude Code ·',
+  'Danke an DL8MH für den top Videokurs': 'Thanks to DL8MH for the excellent video course',
+  'Sprache': 'Language',
+  'Legende der aktivierten Zeichen': 'Legend of the active characters',
+  'Legende ausblenden': 'Hide legend', 'Legende einblenden': 'Show legend',
+  'Noch kein Zeichen aktiviert.': 'No characters active yet.',
+  'Training starten': 'Start training', 'Beenden': 'Stop', 'Fortsetzen': 'Resume', 'Pause': 'Pause', 'Training': 'Training',
+  'Nochmals hören': 'Hear again', 'Prüfen': 'Check', 'Weiter': 'Next',
+  'Zeichen eingeben': 'Enter characters', 'Nicht erkannt': 'Not recognised', 'Löschen': 'Delete', 'Letzte Gruppen': 'Recent groups',
+  'Tippe auf der Tastatur oder den Tasten oben.': 'Type on your keyboard or use the keys above.',
+  'Leertaste': 'Space', 'nicht erkannt ·': 'not recognised ·', 'löschen ·': 'delete ·', 'nochmals hören ·': 'hear again ·',
+  'prüfen/weiter ·': 'check/next ·', 'beenden': 'stop',
+  'Statistik': 'Statistics', 'Sitzung zurücksetzen': 'Reset session', 'Alles zurücksetzen': 'Reset everything', 'Wirklich löschen?': 'Really delete?',
+  'Trefferquote pro Tag': 'Accuracy per day', 'Pro Zeichen': 'Per character', 'Sortierung': 'Sort by',
+  'Schwächste zuerst': 'Weakest first', 'Langsamste zuerst': 'Slowest first', 'Nach Zeichen': 'Character', 'Am meisten gehört': 'Most heard',
+  'Gehört': 'Heard', 'Richtig': 'Correct', 'Falsch': 'Wrong', 'Trefferquote': 'Accuracy', 'Ø Zeit': 'Avg. time', 'Sicher': 'Mastery',
+  'Bei Wdh. erkannt': 'Got on repeat', 'Verwechselt mit': 'Confused with',
+  'Für die Trefferquote zählt nur der erste Versuch. Wiederholungen werden separat gezählt. Ø Zeit ist der Durchschnitt aller Antworten, die im ersten Versuch richtig waren, gemessen ab dem ersten Abspielen.':
+    'Only the first attempt counts towards accuracy. Repeats are counted separately. Avg. time is the average of all answers that were correct on the first attempt, measured from the first playback.',
+  'Zeichen': 'Characters',
+  'Aktiviere nur, was du schon kennst. Beim Aktivieren wird das Zeichen vorgespielt.': 'Activate only what you already know. Each character is played when you activate it.',
+  'Lektion im': 'Lesson in the', 'Videokurs von DL8MH': 'video course by DL8MH',
+  'Ausgeschlossene wieder aufnehmen': 'Bring back excluded characters', 'Einstellungen': 'Settings',
+  'Buchstaben': 'Letters', 'Ziffern': 'Digits', 'Umlaute': 'Umlauts', 'Satzzeichen': 'Punctuation', 'Alle': 'All', 'Keine': 'None',
+  'Eigene Auswahl': 'Custom selection', 'Lektion {0}: {1}': 'Lesson {0}: {1}', 'neu {0}': 'new {0}', 'alle Zeichen, kürzere Abstände': 'all characters, shorter gaps',
+  '{0} von {1} aktiv': '{0} of {1} active', ', {0} ausgeschlossen': ', {0} excluded', 'Sitzt und wird nicht mehr abgefragt': 'Mastered, no longer asked',
+  'Wähle deine Zeichen und starte das Training.': 'Choose your characters and start training.',
+  'Aktiviere zuerst mindestens ein Zeichen.': 'Activate at least one character first.',
+  'Kein Zeichen aktiv. Aktiviere mindestens eines.': 'No character is active. Activate at least one.',
+  'Geschafft: Alle aktiven Zeichen sitzen und sind ausgeschlossen.': 'Well done: you have mastered all active characters, so they are now excluded.',
+  'Training beendet.': 'Training stopped.',
+  'Wiederholung {0} von {1}: ': 'Repeat {0} of {1}: ', 'Hör zu …': 'Listen …', 'Was hast du gehört?': 'What did you hear?',
+  'Pause – die Zeit steht still.': 'Paused – the clock is stopped.', 'Weiter geht’s …': 'Here we go …',
+  '„{0}“ ist nicht aktiviert.': '“{0}” is not active.', ' – ausgeschlossen: {0}': ' – excluded: {0}',
+  '✗ Falsch – das Zeichen kommt nochmals': '✗ Wrong – the character will be repeated',
+  '✗ {0} falsch – diese Zeichen kommen nochmals': '✗ {0} wrong – these characters will be repeated',
+  '✗ Falsch – richtig wäre: {0}': '✗ Wrong – the correct answer is: {0}',
+  '✓ Richtig nach Wiederholung': '✓ Correct after repeat', '✓ Richtig': '✓ Correct', 'nicht {0}': 'not {0}',
+  'Sitzung: {0} von {1} richtig ({2})': 'Session: {0} of {1} correct ({2})', 'Sitzung': 'Session', 'Gesamt': 'Total', 'Serie': 'Streak',
+  '{0} richtig, {1} falsch': '{0} correct, {1} wrong', 'Bestwert {0}': 'Best {0}', 'in dieser Sitzung': 'in this session',
+  '{0} von {1} richtig': '{0} of {1} correct', '{0} von {1}': '{0} of {1}',
+  'Tempo der Zeichen': 'Character speed', 'Gesamttempo (Farnsworth)': 'Overall speed (Farnsworth)',
+  'Kleiner als das Zeichentempo: längere Pausen zwischen den Zeichen einer Gruppe.': 'Lower than the character speed: longer gaps between the characters of a group.',
+  'Zeichen am Stück': 'Characters per group', 'Wiederholungen bei Fehler': 'Repeats after a mistake', 'keine': 'none',
+  'Falsch gehörte Zeichen kommen nochmals, bis sie stimmen oder das Limit erreicht ist.': 'Characters you got wrong are repeated until you get them right or reach the limit.',
+  'Tonhöhe': 'Pitch', 'Lautstärke': 'Volume', 'Pause bis zur nächsten Gruppe': 'Pause before the next group',
+  'So oft richtig und schnell genug': 'Times correct and fast enough',
+  'Eine falsche Antwort setzt den Zähler auf null, eine richtige, aber langsame lässt ihn stehen': 'A wrong answer resets the counter to zero, a correct but slow one leaves it unchanged',
+  'Schnell genug heisst unter': 'Fast enough means under',
+  'Gemessen ab Beginn des Tons, wie im grünen Feld angezeigt. Bei mehreren Zeichen am Stück oder langsamem Tempo höher einstellen.': 'Measured from the start of the tone, as shown in the green box. Set it higher for larger groups or slow speeds.',
+  'Automatisch prüfen, sobald alle Zeichen eingegeben sind': 'Check automatically once all characters are entered',
+  'Automatisch zur nächsten Gruppe': 'Move on to the next group automatically',
+  'Langsam erkannte Zeichen häufiger abfragen': 'Ask slowly recognised characters more often',
+  'Oft falsch gehörte Zeichen häufiger abfragen': 'Ask frequently missed characters more often',
+  'Nach dem letzten Fehlversuch die Lösung vorspielen': 'Play the solution after the last failed attempt',
+  'Zeichen ausschliessen, sobald sie sitzen': 'Exclude characters once mastered'
+};
+const t = (key, ...args) => (S.lang === 'en' && EN[key] || key).replace(/\{(\d)\}/g, (_, i) => args[i]);
+
+const S = { ...DEFAULTS, ...load('morse.settings', {}) };
+S.active = S.active.filter(c => MORSE[c]);
+if (S.lang !== 'en') S.lang = 'de';
+let ST = load('morse.stats', { chars:{}, days:{} });
+let SES = newSession();
+function newSession() { return { n:0, ok:0, fixed:0, streak:0 }; }
+const saveS = () => save('morse.settings', S);
+
+/* ---------- Excluding mastered characters ----------
+   Counts answers that were correct on the first attempt and under the time limit.
+   fastFrom: counting starts here after bringing a character back, failFrom: after the last mistake (only with exReset).
+   A correct but slow answer never changes the counter. */
+const fastCount = c => {
+  const s = ST.chars[c] || {}, from = Math.max(s.fastFrom || 0, S.exReset && s.failFrom || 0);
+  return (s.times || []).slice(from).filter(t => t < S.exS * 1000).length;
+};
+const isOut = c => S.excl && fastCount(c) >= S.exN;
+const pool = () => S.active.filter(c => !isOut(c));
+const ALL_OUT = () => t('Geschafft: Alle aktiven Zeichen sitzen und sind ausgeschlossen.');
+
+/* ---------- Sound ---------- */
+let ctx = null, voice = null;
+function stopAudio() {
+  if (!voice) return;
+  const v = voice; voice = null;
+  v.osc.onended = null;
+  const t = ctx.currentTime;
+  v.mute.gain.setValueAtTime(1, t);
+  v.mute.gain.linearRampToValueAtTime(0, t + .01);
+  v.osc.stop(t + .02);
+}
+function play(chars, done) {
+  stopAudio();
+  ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+  if (ctx.state !== 'running') ctx.resume();
+  const dit = 1.2 / S.wpm, eff = Math.min(S.eff, S.wpm);
+  // Farnsworth timing as defined by the ARRL: only the gaps between characters are stretched
+  const gap = 3 * (60 * S.wpm - 37.2 * eff) / (eff * S.wpm) / 19;
+  const osc = ctx.createOscillator(), env = ctx.createGain(), mute = ctx.createGain(), vol = ctx.createGain();
+  osc.frequency.value = S.tone;
+  vol.gain.value = .8 * (S.vol / 100) ** 2;
+  env.gain.value = 0;
+  osc.connect(env).connect(mute).connect(vol).connect(ctx.destination);
+  const r = Math.min(.005, dit / 5), start = ctx.currentTime + .15;
+  let t = start;
+  // Start and end of each character in ms on the performance.now() clock
+  const times = [], clock = x => performance.now() + (x - ctx.currentTime) * 1000;
+  chars.forEach((c, i) => {
+    if (i) t += gap;
+    const from = t;
+    [...MORSE[c]].forEach((s, j) => {
+      if (j) t += dit;
+      const d = s === '.' ? dit : 3 * dit;
+      env.gain.setValueAtTime(0, t);
+      env.gain.linearRampToValueAtTime(1, t + r);
+      env.gain.setValueAtTime(1, t + d - r);
+      env.gain.linearRampToValueAtTime(0, t + d);
+      t += d;
+    });
+    times.push({ from:clock(from), to:clock(t) });
+  });
+  osc.start(start);
+  osc.stop(t + .03);
+  const v = voice = { osc, mute };
+  osc.onended = () => { if (voice === v) { voice = null; if (done) done(); } };
+  return times;
+}
+
+/* ---------- Training flow ----------
+   phase: idle | answer | feedback | done */
+let R = null, phase = 'idle', timer = 0, since = 0, pausedAt = 0;
+const later = (f, s) => { clearTimeout(timer); timer = setTimeout(f, s * 1000); };
+
+function pick() {
+  const list = pool(), w = weights(list);
+  let x = Math.random() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < w.length; i++) if ((x -= w[i]) <= 0) return list[i];
+  return list[list.length - 1];
+}
+function weights(list) {
+  // Thinking time relative to the median of the active characters: twice as slow = about twice as often
+  const th = list.map(c => ST.chars[c]?.think).filter(x => x != null).sort((a, b) => a - b);
+  const mid = th.length ? th[Math.floor((th.length - 1) / 2)] : 0;
+  return list.map(c => {
+    const s = ST.chars[c] || { n:0, ok:0 };
+    let w = 1;
+    // characters that were never timed come up slightly more often
+    if (S.slow) w *= s.think == null ? 1.5 : Math.min(4, Math.max(.5, (s.think + 300) / (mid + 300)));
+    // smoothed error rate: unknown characters count as medium difficulty
+    if (S.weak) w *= .1 + (s.n - s.ok + 1) / (s.n + 2);
+    return w;
+  });
+}
+function start() {
+  if (!S.active.length) { setStatus(() => t('Aktiviere zuerst mindestens ein Zeichen.')); return; }
+  if (!pool().length) { setStatus(ALL_OUT); return; }
+  $('log').replaceChildren(); $('log').hidden = true;
+  $('stage').focus({ preventScroll:true });
+  next();
+}
+function stop(msg) {
+  clearTimeout(timer); stopAudio();
+  R = null; phase = 'idle'; pausedAt = 0;
+  setStatus(msg || (() => t('Training beendet.')));
+  render();
+}
+function next() {
+  clearTimeout(timer);
+  if (!S.active.length) return stop(() => t('Kein Zeichen aktiv. Aktiviere mindestens eines.'));
+  if (!pool().length) return stop(ALL_OUT);
+  const target = Array.from({ length:S.len }, pick);
+  R = { target, cells:target.map(() => ({ state:'', typed:'' })), pending:target.map((_, i) => i), input:[], at:[], times:null, tries:0, first:null };
+  ask();
+}
+function ask() {
+  phase = 'answer'; since = Date.now(); R.input = []; R.at = [];
+  listen();
+  render();
+}
+function listen() {
+  const n = R.tries, again = () => n ? t('Wiederholung {0} von {1}: ', n, S.repeat) : '';
+  setStatus(() => again() + t('Hör zu …'));
+  const times = play(R.pending.map(i => R.target[i]), () => { if (phase === 'answer') setStatus(() => again() + t('Was hast du gehört?')); });
+  R.times = R.times || times; // the first playback always counts
+}
+function togglePause() {
+  if (phase === 'idle') return;
+  if (!pausedAt) {
+    pausedAt = performance.now();
+    clearTimeout(timer);
+    // Interrupted during the first playback with nothing entered yet: timing restarts on resume
+    if (phase === 'answer' && !R.tries && !R.input.length && pausedAt < R.times[R.times.length - 1].to) R.times = null;
+    stopAudio();
+    setStatus(() => t('Pause – die Zeit steht still.'));
+  } else {
+    const d = performance.now() - pausedAt;
+    pausedAt = 0;
+    if (R.times) R.times.forEach(x => { x.from += d; x.to += d; });
+    R.at = R.at.map(t => t + d);
+    if (phase === 'answer') listen();
+    else if (phase === 'feedback') { setStatus(() => t('Weiter geht’s …')); later(ask, .6); }
+    else { setStatus(() => t('Weiter geht’s …')); if (S.autoNext) later(next, .6); }
+  }
+  render();
+}
+function replay() {
+  if (pausedAt) return;
+  if (phase === 'answer') listen();
+  else if (phase === 'done') { clearTimeout(timer); play(R.target, () => { if (phase === 'done' && S.autoNext) later(next, S.pause); }); }
+}
+function type(c) {
+  if (pausedAt || phase !== 'answer' || R.input.length >= R.pending.length) return;
+  if (c && !S.active.includes(c) && !R.target.includes(c)) { setStatus(() => t('„{0}“ ist nicht aktiviert.', c)); return; }
+  R.input.push(c); R.at.push(performance.now());
+  if (S.autoCheck && R.input.length === R.pending.length) check(); else render();
+}
+function erase() { if (!pausedAt && phase === 'answer' && R.input.length) { R.input.pop(); R.at.pop(); render(); } }
+
+const statOf = c => ST.chars[c] = ST.chars[c] || { n:0, ok:0, fixed:0, conf:{} };
+/* times: first playback of the character until the correct input, first attempts only (statistics, exclusion)
+   think: time without the tone itself and without waiting for the rest of the group, including repeats.
+          Moving average used only for weighting, so that it follows progress quickly. */
+function recordTime(i, k, ok) {
+  const s = statOf(R.target[i]), now = R.at[k] ?? performance.now(), x = R.times[i], end = R.times[R.times.length - 1].to;
+  const cap = v => Math.min(30000, Math.max(0, v));
+  let ref = x.to;
+  if (!R.tries) { ref = Math.max(ref, R.at[k - 1] || 0); if (now > end) ref = Math.max(ref, end); }
+  // Never recognised: add a penalty so that fast wrong guesses do not count as confident
+  const think = cap(now - ref + (ok ? 0 : 5000));
+  s.thinkN = (s.thinkN || 0) + 1;
+  s.think = (s.think || 0) + (think - (s.think || 0)) * Math.max(.2, 1 / s.thinkN);
+  if (!ok) return null;
+  const time = cap(now - x.from);
+  if (!R.tries) {
+    s.times = [...(s.times || []), Math.round(time)];
+    if (s.times.length > 500) { s.times.shift(); for (const k of ['fastFrom', 'failFrom']) s[k] = Math.max(0, (s[k] || 0) - 1); }
+  }
+  return time;
+}
+function record(c, typed, ok) {
+  const s = statOf(c);
+  const d = new Date(), key = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+  const day = ST.days[key] = ST.days[key] || { n:0, ok:0 };
+  s.n++; day.n++; SES.n++;
+  if (ok) { s.ok++; day.ok++; SES.ok++; SES.streak++; ST.best = Math.max(ST.best || 0, SES.streak); }
+  else { SES.streak = 0; s.failFrom = (s.times || []).length; if (typed) s.conf[typed] = (s.conf[typed] || 0) + 1; }
+}
+function check() {
+  if (pausedAt || phase !== 'answer') return;
+  stopAudio();
+  const before = pool();
+  const wrong = [];
+  R.pending.forEach((i, k) => {
+    const typed = R.input[k] || '', c = R.target[i], ok = typed === c;
+    if (!R.tries) record(c, typed, ok);
+    else if (ok) { statOf(c).fixed++; SES.fixed++; }
+    const time = ok || R.tries >= S.repeat ? recordTime(i, k, ok) : null;
+    R.cells[i] = { state: ok ? 'ok' : 'bad', typed, time, late: ok && R.tries > 0 };
+    if (!ok) wrong.push(i);
+  });
+  if (!R.tries) R.first = R.cells.map(x => x.state);
+  save('morse.stats', ST);
+  const out = before.filter(isOut), note = () => out.length ? t(' – ausgeschlossen: {0}', out.join(' ')) : '', { target, tries } = R;
+  R.pending = wrong; R.input = [];
+  if (wrong.length && R.tries < S.repeat) {
+    R.tries++; phase = 'feedback';
+    setStatus(() => wrong.length === 1 ? t('✗ Falsch – das Zeichen kommt nochmals') : t('✗ {0} falsch – diese Zeichen kommen nochmals', wrong.length), 'bad');
+    later(ask, 1.1);
+  } else {
+    phase = 'done';
+    if (wrong.length) setStatus(() => t('✗ Falsch – richtig wäre: {0}', target.join(' ')) + note(), 'bad');
+    else setStatus(() => t(tries ? '✓ Richtig nach Wiederholung' : '✓ Richtig') + note(), 'ok');
+    addLog();
+    const go = () => { if (phase === 'done' && S.autoNext) later(next, S.pause + (wrong.length ? 1.5 : 0)); };
+    if (wrong.length && S.playSol) later(() => play(wrong.map(i => R.target[i]), go), .5); else go();
+  }
+  if (out.length) renderChars();
+  render(); renderStats();
+}
+function addLog() {
+  const li = el('li');
+  R.target.forEach((c, i) => li.append(el('span', R.first[i] === 'ok' ? 'o' : 'x', c)));
+  $('log').prepend(li); $('log').hidden = false;
+  while ($('log').children.length > 12) $('log').lastChild.remove();
+}
+
+/* ---------- Display ---------- */
+let statusText = () => ''; // a function, so that switching the language also translates the current text
+function setStatus(text, cls) {
+  statusText = text;
+  $('status').textContent = text();
+  $('stage').classList.toggle('ok', cls === 'ok');
+  $('stage').classList.toggle('bad', cls === 'bad');
+}
+function render() {
+  const box = $('cells'); box.replaceChildren();
+  if (R) R.target.forEach((c, i) => {
+    const x = R.cells[i], k = R.pending.indexOf(i);
+    let cls = '', big = '', small = '';
+    if (phase === 'answer' && k >= 0) {
+      if (k < R.input.length) big = R.input[k] || '–';
+      if (k === R.input.length) cls = 'cur';
+    } else if (x.state === 'ok') { cls = 'ok'; big = c; small = (x.late ? '↻ ' : '✓ ') + secs(x.time); }
+    else if (phase === 'done') { cls = 'bad'; big = c; small = x.typed ? t('nicht {0}', x.typed) : '✗'; }
+    else { cls = 'bad'; big = x.typed || '–'; small = '✗'; }
+    const d = el('div', 'cell ' + cls, big);
+    d.append(el('small', '', small));
+    box.append(d);
+  });
+  const on = phase !== 'idle';
+  $('bStart').textContent = t(on ? 'Beenden' : 'Training starten');
+  $('bStart').classList.toggle('primary', !on);
+  $('bPause').disabled = !on;
+  $('bPause').textContent = t(pausedAt ? 'Fortsetzen' : 'Pause');
+  $('bPause').classList.toggle('primary', !!pausedAt);
+  $('bReplay').disabled = $('bCheck').disabled = !!pausedAt || !(phase === 'answer' || phase === 'done');
+  $('bCheck').textContent = t(phase === 'done' ? 'Weiter' : 'Prüfen');
+  $('keypad').querySelectorAll('button').forEach(b => b.disabled = !!pausedAt || phase !== 'answer');
+}
+function renderKeypad() {
+  const pad = $('keypad'); pad.replaceChildren();
+  const add = (label, f, aria) => {
+    const b = el('button', '', label); b.type = 'button';
+    if (aria) b.setAttribute('aria-label', aria);
+    b.onclick = () => { f(); $('stage').focus({ preventScroll:true }); };
+    pad.append(b);
+  };
+  ORDER.filter(c => S.active.includes(c)).forEach(c => add(c, () => type(c)));
+  if (S.active.length) { add('–', () => type(''), t('Nicht erkannt')); add('⌫', erase, t('Löschen')); }
+  pad.querySelectorAll('button').forEach(b => b.disabled = !!pausedAt || phase !== 'answer');
+}
+function renderChars() {
+  const outN = S.active.length - pool().length;
+  $('groups').querySelectorAll('[data-c]').forEach(b => {
+    const c = b.dataset.c, on = S.active.includes(c), out = on && isOut(c);
+    b.setAttribute('aria-pressed', on);
+    b.classList.toggle('out', out);
+    b.title = out ? t('Sitzt und wird nicht mehr abgefragt') : '';
+  });
+  $('charCount').textContent = t('{0} von {1} aktiv', S.active.length, ORDER.length) + (outN ? t(', {0} ausgeschlossen', outN) : '');
+  $('bInclude').hidden = !outN;
+  // Lessons 18 to 20 have the same characters, so check the remembered one first
+  const n = S.lesson && isLesson(S.lesson) ? S.lesson : LESSONS.findIndex((_, i) => isLesson(i + 1)) + 1;
+  $('lesson').value = n || '';
+  renderKeypad(); renderLegend();
+}
+function renderLegend() {
+  $('legend').hidden = !S.legend;
+  $('bLegend').textContent = t(S.legend ? 'Legende ausblenden' : 'Legende einblenden');
+  $('bLegend').setAttribute('aria-expanded', S.legend);
+  const ul = el('ul');
+  ORDER.filter(c => S.active.includes(c)).forEach(c => {
+    const li = el('li'), code = el('span', 'code');
+    code.setAttribute('role', 'img');
+    code.setAttribute('aria-label', [...MORSE[c]].map(s => s === '.' ? 'dit' : 'dah').join(' '));
+    [...MORSE[c]].forEach(s => code.append(el('i', s === '.' ? '' : 'dah')));
+    li.append(el('b', '', c), code); ul.append(li);
+  });
+  $('legend').replaceChildren(S.active.length ? ul : el('span', 'muted', t('Noch kein Zeichen aktiviert.')));
+}
+function buildChars() {
+  $('groups').replaceChildren();
+  const own = new Option(t('Eigene Auswahl'), ''); own.disabled = true;
+  $('lesson').replaceChildren(own, ...LESSONS.map((neu, i) =>
+    new Option(t('Lektion {0}: {1}', i + 1, !neu ? t('alle Zeichen, kürzere Abstände') : i ? t('neu {0}', [...neu].join(' ')) : [...neu].join(' ')), i + 1)));
+  $('lesson').onchange = () => {
+    S.lesson = +$('lesson').value; S.active = lessonChars(S.lesson);
+    saveS(); renderChars();
+    if (phase !== 'idle') $('stage').focus({ preventScroll:true });
+  };
+  GROUPS.forEach(([name, list]) => {
+    const g = el('div', 'group'), h = el('div'), btns = el('div'), grid = el('div', 'chars');
+    const set = on => { S.active = S.active.filter(c => !list.includes(c)).concat(on ? list : []); saveS(); renderChars(); };
+    [['Alle', true], ['Keine', false]].forEach(([text, on]) => {
+      const b = el('button', 'small', t(text)); b.setAttribute('aria-label', `${t(name)}: ${t(text)}`); b.style.marginLeft = '6px'; b.onclick = () => set(on); btns.append(b);
+    });
+    h.append(el('span', '', t(name)), btns);
+    list.forEach(c => {
+      const b = el('button', '', c); b.dataset.c = c;
+      b.onclick = () => {
+        const on = !S.active.includes(c);
+        S.active = on ? [...S.active, c] : S.active.filter(x => x !== c);
+        saveS(); renderChars();
+        if (on && phase === 'idle') play([c]);
+      };
+      grid.append(b);
+    });
+    g.append(h, grid); $('groups').append(g);
+  });
+}
+const RANGES = [
+  ['wpm', 'Tempo der Zeichen', 5, 60, 1, v => v + ' WPM'],
+  ['eff', 'Gesamttempo (Farnsworth)', 3, 60, 1, v => v + ' WPM', 'Kleiner als das Zeichentempo: längere Pausen zwischen den Zeichen einer Gruppe.'],
+  ['len', 'Zeichen am Stück', 1, 10, 1, v => v],
+  ['repeat', 'Wiederholungen bei Fehler', 0, 10, 1, v => v ? v + '×' : t('keine'), 'Falsch gehörte Zeichen kommen nochmals, bis sie stimmen oder das Limit erreicht ist.'],
+  ['tone', 'Tonhöhe', 300, 1000, 10, v => v + ' Hz'],
+  ['vol', 'Lautstärke', 5, 100, 5, percent],
+  ['pause', 'Pause bis zur nächsten Gruppe', 0.2, 5, 0.2, v => dec(v) + ' s'],
+  ['exN', 'So oft richtig und schnell genug', 1, 50, 1, v => v + '×'],
+  ['exS', 'Schnell genug heisst unter', 0.5, 15, 0.5, v => dec(v) + ' s', 'Gemessen ab Beginn des Tons, wie im grünen Feld angezeigt. Bei mehreren Zeichen am Stück oder langsamem Tempo höher einstellen.']
+];
+const CHECKS = [
+  ['autoCheck', 'Automatisch prüfen, sobald alle Zeichen eingegeben sind'],
+  ['autoNext', 'Automatisch zur nächsten Gruppe'],
+  ['slow', 'Langsam erkannte Zeichen häufiger abfragen'],
+  ['weak', 'Oft falsch gehörte Zeichen häufiger abfragen'],
+  ['playSol', 'Nach dem letzten Fehlversuch die Lösung vorspielen'],
+  ['excl', 'Zeichen ausschliessen, sobald sie sitzen'],
+  ['exReset', 'Eine falsche Antwort setzt den Zähler auf null, eine richtige, aber langsame lässt ihn stehen']
+];
+function buildSettings() {
+  const box = $('settings'), sync = {}; box.replaceChildren();
+  RANGES.forEach(([k, name, min, max, step, fmt, help]) => {
+    const w = el('div', 'set'), l = el('label', '', t(name)), o = el('output'), i = el('input');
+    Object.assign(i, { type:'range', min, max, step, id:'s_' + k }); l.htmlFor = i.id; o.htmlFor = i.id;
+    sync[k] = () => { i.value = S[k]; o.textContent = fmt(S[k]); i.setAttribute('aria-valuetext', fmt(S[k])); };
+    i.oninput = () => {
+      const linked = S.eff === S.wpm;
+      S[k] = +i.value;
+      if (k === 'wpm' && (linked || S.eff > S.wpm)) S.eff = S.wpm;
+      if (k === 'eff' && S.eff > S.wpm) S.eff = S.wpm;
+      saveS(); sync[k](); if (k === 'wpm') sync.eff();
+      if (k === 'exN' || k === 'exS') { renderChars(); renderStats(); }
+    };
+    l.append(o); w.append(l, i);
+    if (help) w.append(el('p', 'muted', t(help)));
+    box.append(w); sync[k]();
+  });
+  CHECKS.forEach(([k, name]) => {
+    const l = el('label', 'check'), i = el('input');
+    i.type = 'checkbox'; i.checked = S[k]; i.id = 's_' + k;
+    i.onchange = () => { S[k] = i.checked; saveS(); if (k === 'excl' || k === 'exReset') { showEx(); renderChars(); renderStats(); } };
+    l.append(i, el('span', '', t(name))); box.append(l);
+  });
+  // These three belong below the exclusion checkbox
+  const ex = ['exN', 'exS', 'exReset'].map(k => $('s_' + k).parentNode);
+  const showEx = () => ex.forEach(w => w.hidden = !S.excl);
+  box.append(...ex); showEx();
+}
+function renderStats() {
+  const all = Object.values(ST.chars), n = all.reduce((a, s) => a + s.n, 0), ok = all.reduce((a, s) => a + s.ok, 0);
+  $('sessionLine').textContent = SES.n ? t('Sitzung: {0} von {1} richtig ({2})', SES.ok, SES.n, pct(SES.ok, SES.n)) : '';
+  $('tiles').replaceChildren(...[
+    [t('Sitzung'), pct(SES.ok, SES.n), t('{0} richtig, {1} falsch', SES.ok, SES.n - SES.ok)],
+    [t('Gesamt'), pct(ok, n), t('{0} richtig, {1} falsch', ok, n - ok)],
+    [t('Serie'), SES.streak, t('Bestwert {0}', ST.best || 0)],
+    [t('Bei Wdh. erkannt'), SES.fixed, t('in dieser Sitzung')]
+  ].map(([a, b, c]) => { const d = el('div'); d.append(el('span', 'muted', a), el('b', '', b), el('span', 'muted', c)); return d; }));
+  $('statBody').hidden = !n;
+  $('thFast').hidden = !S.excl;
+  $('days').replaceChildren(...Object.keys(ST.days).sort().slice(-14).map(k => {
+    const d = ST.days[k], w = el('div', 'day'), h = el('div'), bar = el('i');
+    bar.style.height = 100 * d.ok / d.n + '%';
+    w.title = t('{0} von {1} richtig', d.ok, d.n);
+    h.append(bar); w.append(el('span', '', pct(d.ok, d.n)), h, el('span', '', S.lang === 'en'
+      ? new Date(k + 'T12:00').toLocaleDateString('en-GB', { day:'numeric', month:'short' }) : k.slice(8) + '.' + k.slice(5, 7) + '.'));
+    return w;
+  }));
+  const rate = c => ST.chars[c].ok / ST.chars[c].n, keys = ORDER.filter(c => ST.chars[c] && ST.chars[c].n);
+  if (S.sort === 'weak') keys.sort((a, b) => rate(a) - rate(b) || ST.chars[b].n - ST.chars[a].n);
+  const avg = c => { const l = ST.chars[c].times || []; return l.length ? l.reduce((a, b) => a + b, 0) / l.length : null; };
+  if (S.sort === 'slow') keys.sort((a, b) => (avg(b) ?? -1) - (avg(a) ?? -1));
+  if (S.sort === 'n') keys.sort((a, b) => ST.chars[b].n - ST.chars[a].n);
+  $('rows').replaceChildren(...keys.map(c => {
+    const s = ST.chars[c], tr = el('tr'), q = el('td'), r = el('span', 'rate'), bar = el('span', 'bar'), i = el('i');
+    i.style.width = 100 * s.ok / s.n + '%'; bar.append(i); r.append(bar, el('span', '', pct(s.ok, s.n))); q.append(r);
+    const conf = Object.entries(s.conf).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => el('span', '', `${k} (${v}×)`));
+    const mix = el('td'); mix.append(...(conf.length ? conf : ['–']));
+    tr.append(el('td', '', c), el('td', '', s.n), el('td', '', s.ok), el('td', '', s.n - s.ok), q, el('td', '', secs(avg(c))), ...(S.excl ? [el('td', '', t('{0} von {1}', Math.min(fastCount(c), S.exN), S.exN))] : []), el('td', '', s.fixed), mix);
+    return tr;
+  }));
+}
+// Reset only on the second click
+function armed(btn, f) {
+  const text = btn.firstChild, label = text.data; let wait = 0;
+  const off = () => { clearTimeout(wait); wait = 0; text.data = t(label); btn.classList.remove('arm'); };
+  btn.onclick = () => {
+    if (wait) { off(); f(); return; }
+    text.data = t('Wirklich löschen?'); btn.classList.add('arm'); wait = setTimeout(off, 4000);
+  };
+}
+
+/* Fixed page texts: remember the German wording on load, then set the text for the chosen language */
+const FIXED = [];
+for (const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); w.nextNode();) {
+  const node = w.currentNode, key = node.data.trim().replace(/\s+/g, ' '), own = node.parentNode.dataset.en;
+  if (EN[key] && node.parentNode.tagName !== 'SCRIPT') {
+    const [pre, post] = [/^\s*/, /\s*$/].map(r => node.data.match(r)[0]);
+    FIXED.push(() => { node.data = pre + (S.lang === 'en' && own || t(key)) + post; });
+  }
+}
+document.querySelectorAll('[aria-label]').forEach(e => {
+  const key = e.getAttribute('aria-label');
+  FIXED.push(() => e.setAttribute('aria-label', t(key)));
+});
+function applyLang() {
+  document.documentElement.lang = S.lang;
+  document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === S.lang));
+  FIXED.forEach(f => f());
+  buildChars(); buildSettings(); renderChars(); renderStats(); render();
+  $('status').textContent = statusText();
+}
+
+/* ---------- Controls ---------- */
+const checkOrNext = () => pausedAt ? undefined : phase === 'done' ? next() : check();
+$('bStart').onclick = () => phase === 'idle' ? start() : stop();
+$('bPause').onclick = () => { togglePause(); $('stage').focus({ preventScroll:true }); };
+$('bInclude').onclick = () => {
+  S.active.filter(isOut).forEach(c => ST.chars[c].fastFrom = ST.chars[c].times.length);
+  save('morse.stats', ST); renderChars(); renderStats();
+};
+// After any mouse click, keys should go back to the training, otherwise Enter would trigger the button
+document.addEventListener('click', e => {
+  if (phase !== 'idle' && e.detail > 0 && e.target.closest('button, input')) $('stage').focus({ preventScroll:true });
+});
+$('bReplay').onclick = () => { replay(); $('stage').focus({ preventScroll:true }); };
+$('bCheck').onclick = () => { checkOrNext(); $('stage').focus({ preventScroll:true }); };
+$('bLegend').onclick = () => {
+  S.legend = !S.legend; saveS(); renderLegend();
+  if (phase !== 'idle') $('stage').focus({ preventScroll:true });
+};
+document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { S.lang = b.dataset.lang; saveS(); applyLang(); });
+$('sort').value = S.sort;
+$('sort').onchange = () => { S.sort = $('sort').value; saveS(); renderStats(); if (phase !== 'idle') $('stage').focus({ preventScroll:true }); };
+armed($('bResetSession'), () => { SES = newSession(); renderStats(); });
+armed($('bResetAll'), () => { ST = { chars:{}, days:{} }; SES = newSession(); save('morse.stats', ST); renderChars(); renderStats(); });
+
+document.addEventListener('keydown', e => {
+  if (phase === 'idle' || e.ctrlKey && !e.altKey || e.metaKey) return;
+  const tag = e.target.tagName, k = e.key;
+  if (k === 'Escape') return stop();
+  if (tag === 'SELECT' || e.target.type === 'range' && /^(Arrow|Page|Home|End)/.test(k)) return;
+  if ((tag === 'BUTTON' || tag === 'INPUT') && (k === 'Enter' || k === ' ')) return;
+  if (k === 'Enter') { e.preventDefault(); if (!e.repeat) replay(); }
+  else if (k === 'ArrowRight') {
+    e.preventDefault();
+    // prevents a late key press from marking the group that has just started as wrong
+    if (!e.repeat && !(phase === 'answer' && !R.input.length && Date.now() - since < 700)) checkOrNext();
+  } else if (k === 'ArrowDown') { e.preventDefault(); if (!e.repeat) replay(); }
+  else if (k === 'Backspace') { e.preventDefault(); erase(); }
+  else if (k === ' ') { e.preventDefault(); if (!e.repeat) type(''); }
+  else if (k.length === 1 && MORSE[k.toUpperCase()]) { e.preventDefault(); if (!e.repeat) type(k.toUpperCase()); }
+});
+
+setStatus(() => t('Wähle deine Zeichen und starte das Training.'));
+applyLang();
+</script>
+</body>
+</html>
