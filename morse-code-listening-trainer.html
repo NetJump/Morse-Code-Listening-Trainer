@@ -51,6 +51,14 @@ button.small { font-size: .87rem; padding: 4px 10px; min-height: 32px; }
 button.arm { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
+/* Collapsible sections */
+.fold { display: inline-flex; align-items: center; gap: 9px; font-weight: inherit; border: 0; background: none; padding: 0; min-height: 32px; }
+.fold::before { content: ""; width: 7px; height: 7px; margin: -3px 2px 0 1px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.fold[aria-expanded=false]::before { margin-top: 0; transform: rotate(-45deg); }
+.fold:hover { color: var(--accent); }
+.closed > :not(.head, h2), .closed > .head > div { display: none; }
+.closed > .head { margin-bottom: 0; }
+
 /* Trainer */
 #stage { border-width: 2px; transition: background-color .15s, border-color .15s; }
 #stage:focus { outline: none; }
@@ -170,7 +178,7 @@ td:first-child { font: 700 1.15rem var(--mono); }
 
     <section class="panel" id="pStats">
       <div class="head">
-        <h2>Statistik</h2>
+        <h2><button class="fold" type="button">Statistik</button></h2>
         <div>
           <button class="small" id="bResetSession">Sitzung zurücksetzen</button>
           <button class="small" id="bResetAll">Alles zurücksetzen</button>
@@ -205,16 +213,19 @@ td:first-child { font: 700 1.15rem var(--mono); }
 
   <div class="col">
     <section class="panel" id="pChars">
-      <div class="head" style="margin-bottom:0"><h2>Zeichen</h2><span class="muted num" id="charCount"></span></div>
+      <div class="head" style="margin-bottom:0"><h2><button class="fold" type="button">Zeichen</button></h2><span class="muted num" id="charCount"></span></div>
       <p class="muted" style="margin:4px 0 0">Aktiviere nur, was du schon kennst. Beim Aktivieren wird das Zeichen vorgespielt.</p>
       <label class="lesson">Lektion im <a href="https://www.youtube.com/playlist?list=PLZjVloEmSdLgGGT_exNDoXzmnV-q0zmET" target="_blank" rel="noopener">Videokurs von DL8MH</a>
         <select id="lesson"></select>
       </label>
       <div id="groups"></div>
-      <button class="small" id="bInclude" style="margin-top:14px" hidden>Ausgeschlossene wieder aufnehmen</button>
+      <div id="outBox" style="margin-top:14px" hidden>
+        <p class="muted" style="margin:0 0 8px">Klicke auf ein Zeichen mit ✓, um es wieder aufzunehmen. Die Statistik bleibt erhalten.</p>
+        <button class="small" id="bInclude">Alle ausgeschlossenen wieder aufnehmen</button>
+      </div>
     </section>
     <section class="panel" id="pSet">
-      <h2>Einstellungen</h2>
+      <h2><button class="fold" type="button">Einstellungen</button></h2>
       <div id="settings"></div>
     </section>
   </div>
@@ -239,8 +250,8 @@ const ORDER = GROUPS.flatMap(g => g[1]);
 const LESSONS = ['ESNO0', 'TQ', 'R5', 'UC', 'D9', 'AL', 'I8', 'X1', 'MY', 'J7', 'H4', 'GV', 'KF', 'Z3', 'B.', '6/', 'W2', 'P?', '', ''];
 const lessonChars = n => [...LESSONS.slice(0, n).join('')];
 const isLesson = n => { const l = lessonChars(n); return l.length === S.active.length && l.every(c => S.active.includes(c)); };
-const DEFAULTS = { lang:'en', lesson:4, active:lessonChars(4), wpm:20, eff:20, len:1, repeat:1, tone:600, vol:25, pause:1,
-  autoCheck:true, autoNext:true, slow:true, weak:true, playSol:true, excl:true, exN:10, exS:3, exReset:true, legend:false, sort:'weak' };
+const DEFAULTS = { lang:'en', lesson:1, active:lessonChars(1), wpm:20, eff:20, len:1, repeat:1, tone:600, vol:25, pause:1,
+  autoCheck:true, autoNext:true, slow:true, weak:true, playSol:true, excl:true, exN:10, exS:3, exReset:true, legend:false, closed:[], sort:'weak' };
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -276,10 +287,11 @@ const EN = {
   'Zeichen': 'Characters',
   'Aktiviere nur, was du schon kennst. Beim Aktivieren wird das Zeichen vorgespielt.': 'Activate only what you already know. Each character is played when you activate it.',
   'Lektion im': 'Lesson in the', 'Videokurs von DL8MH': 'video course by DL8MH',
-  'Ausgeschlossene wieder aufnehmen': 'Bring back excluded characters', 'Einstellungen': 'Settings',
+  'Klicke auf ein Zeichen mit ✓, um es wieder aufzunehmen. Die Statistik bleibt erhalten.': 'Click a character marked ✓ to bring it back. Your statistics are kept.',
+  'Alle ausgeschlossenen wieder aufnehmen': 'Bring back all excluded characters', 'Einstellungen': 'Settings',
   'Buchstaben': 'Letters', 'Ziffern': 'Digits', 'Umlaute': 'Umlauts', 'Satzzeichen': 'Punctuation', 'Alle': 'All', 'Keine': 'None',
   'Eigene Auswahl': 'Custom selection', 'Lektion {0}: {1}': 'Lesson {0}: {1}', 'neu {0}': 'new {0}', 'alle Zeichen, kürzere Abstände': 'all characters, shorter gaps',
-  '{0} von {1} aktiv': '{0} of {1} active', ', {0} ausgeschlossen': ', {0} excluded', 'Sitzt und wird nicht mehr abgefragt': 'Mastered, no longer asked',
+  '{0} von {1} aktiv': '{0} of {1} active', ', {0} ausgeschlossen': ', {0} excluded', 'Sitzt und wird nicht mehr abgefragt. Klicken, um es wieder aufzunehmen.': 'Mastered, no longer asked. Click to bring it back.',
   'Wähle deine Zeichen und starte das Training.': 'Choose your characters and start training.',
   'Aktiviere zuerst mindestens ein Zeichen.': 'Activate at least one character first.',
   'Kein Zeichen aktiv. Aktiviere mindestens eines.': 'No character is active. Activate at least one.',
@@ -331,6 +343,11 @@ const fastCount = c => {
 };
 const isOut = c => S.excl && fastCount(c) >= S.exN;
 const pool = () => S.active.filter(c => !isOut(c));
+// Only the mastery counter starts again, all statistics are kept
+function bringBack(chars) {
+  chars.forEach(c => ST.chars[c].fastFrom = ST.chars[c].times.length);
+  save('morse.stats', ST); renderChars(); renderStats();
+}
 const ALL_OUT = () => t('Geschafft: Alle aktiven Zeichen sitzen und sind ausgeschlossen.');
 
 /* ---------- Sound ---------- */
@@ -410,6 +427,8 @@ function start() {
   if (!S.active.length) { setStatus(() => t('Aktiviere zuerst mindestens ein Zeichen.')); return; }
   if (!pool().length) { setStatus(ALL_OUT); return; }
   $('log').replaceChildren(); $('log').hidden = true;
+  // Only the training itself stays in view, each section can be opened again at any time
+  setClosed(foldPanels().map(p => p.id));
   $('stage').focus({ preventScroll:true });
   next();
 }
@@ -590,10 +609,10 @@ function renderChars() {
     const c = b.dataset.c, on = S.active.includes(c), out = on && isOut(c);
     b.setAttribute('aria-pressed', on);
     b.classList.toggle('out', out);
-    b.title = out ? t('Sitzt und wird nicht mehr abgefragt') : '';
+    b.title = out ? t('Sitzt und wird nicht mehr abgefragt. Klicken, um es wieder aufzunehmen.') : '';
   });
   $('charCount').textContent = t('{0} von {1} aktiv', S.active.length, ORDER.length) + (outN ? t(', {0} ausgeschlossen', outN) : '');
-  $('bInclude').hidden = !outN;
+  $('outBox').hidden = !outN;
   // Lessons 18 to 20 have the same characters, so check the remembered one first
   const n = S.lesson && isLesson(S.lesson) ? S.lesson : LESSONS.findIndex((_, i) => isLesson(i + 1)) + 1;
   $('lesson').value = n || '';
@@ -633,6 +652,11 @@ function buildChars() {
     list.forEach(c => {
       const b = el('button', '', c); b.dataset.c = c;
       b.onclick = () => {
+        if (S.active.includes(c) && isOut(c)) {
+          bringBack([c]);
+          if (phase === 'idle') play([c]);
+          return;
+        }
         const on = !S.active.includes(c);
         S.active = on ? [...S.active, c] : S.active.filter(x => x !== c);
         saveS(); renderChars();
@@ -756,14 +780,22 @@ function applyLang() {
   $('status').textContent = statusText();
 }
 
+/* ---------- Collapsible sections ---------- */
+function foldPanels() { return [...document.querySelectorAll('.fold')].map(b => b.closest('.panel')); }
+function setClosed(ids) { S.closed = ids; saveS(); renderFolds(); }
+function renderFolds() {
+  foldPanels().forEach(p => {
+    const closed = S.closed.includes(p.id);
+    p.classList.toggle('closed', closed);
+    p.querySelector('.fold').setAttribute('aria-expanded', !closed);
+  });
+}
+
 /* ---------- Controls ---------- */
 const checkOrNext = () => pausedAt ? undefined : phase === 'done' ? next() : check();
 $('bStart').onclick = () => phase === 'idle' ? start() : stop();
 $('bPause').onclick = () => { togglePause(); $('stage').focus({ preventScroll:true }); };
-$('bInclude').onclick = () => {
-  S.active.filter(isOut).forEach(c => ST.chars[c].fastFrom = ST.chars[c].times.length);
-  save('morse.stats', ST); renderChars(); renderStats();
-};
+$('bInclude').onclick = () => bringBack(S.active.filter(isOut));
 // After any mouse click, keys should go back to the training, otherwise Enter would trigger the button
 document.addEventListener('click', e => {
   if (phase !== 'idle' && e.detail > 0 && e.target.closest('button, input')) $('stage').focus({ preventScroll:true });
@@ -775,6 +807,9 @@ $('bLegend').onclick = () => {
   if (phase !== 'idle') $('stage').focus({ preventScroll:true });
 };
 document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { S.lang = b.dataset.lang; saveS(); applyLang(); });
+foldPanels().forEach(p => p.querySelector('.fold').onclick = () =>
+  setClosed(S.closed.includes(p.id) ? S.closed.filter(id => id !== p.id) : [...S.closed, p.id]));
+renderFolds();
 $('sort').value = S.sort;
 $('sort').onchange = () => { S.sort = $('sort').value; saveS(); renderStats(); if (phase !== 'idle') $('stage').focus({ preventScroll:true }); };
 armed($('bResetSession'), () => { SES = newSession(); renderStats(); });

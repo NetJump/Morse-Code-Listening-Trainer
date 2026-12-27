@@ -22,9 +22,10 @@ That's it. There is nothing to install and nothing is loaded from the internet, 
 - **Clear feedback:** green for correct, red for wrong.
 - **Repeats:** characters you got wrong are played again until you get them right or reach your limit.
 - **Smart selection:** characters you recognise slowly or often get wrong can come up more often.
-- **Mastery:** characters can be excluded once you have answered them correctly and quickly enough, often enough.
+- **Mastery:** characters can be excluded once you have answered them correctly and quickly enough, often enough. Click an excluded character to bring it back; your statistics are kept.
 - **Statistics:** accuracy per session, day and character, average answer time, and which characters you mix up.
 - **Legend:** show or hide the Morse code of all active characters.
+- **Tidy layout:** collapse the statistics, characters and settings sections when you do not need them. They collapse automatically when you start a training session, and you can open them again at any time.
 - **Two languages:** English and German.
 
 ## How to use it
@@ -48,6 +49,7 @@ The **Pause** button stops the sound and the clock.
 
 | Setting | Range | Default |
 |---|---|---|
+| Video course lesson | 1–20 or your own selection | Lesson 1 (E, S, N, O, 0) |
 | Character speed | 5–60 WPM | 20 WPM |
 | Overall speed (Farnsworth) | 3–60 WPM, at most the character speed | 20 WPM |
 | Characters per group | 1–10 | 1 |
