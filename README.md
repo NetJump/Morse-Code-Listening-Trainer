@@ -27,7 +27,7 @@ Copy the file to your phone or tablet and open it **in a web browser**. The prev
 - **Video course lessons:** pick a lesson of the [German Morse course by DL8MH](https://www.youtube.com/playlist?list=PLZjVloEmSdLgGGT_exNDoXzmnV-q0zmET) to activate all characters taught up to that point.
 - **Adjustable speed:** 5 to 60 WPM, with optional Farnsworth timing (longer gaps between characters).
 - **Groups:** 1 to 10 characters at a time.
-- **Clear feedback:** green for correct, red for wrong.
+- **Clear feedback:** green for correct, red for wrong, each with its own short sound that you can switch off.
 - **Repeats:** characters you got wrong are played again until you get them right or reach your limit.
 - **Smart selection:** characters you recognise slowly or often get wrong can come up more often.
 - **Mastery:** characters can be excluded once you have answered them correctly and quickly enough, often enough. Click an excluded character to bring it back; your statistics are kept.
@@ -51,7 +51,7 @@ Copy the file to your phone or tablet and open it **in a web browser**. The prev
 | `→` | Check, or move on to the next group |
 | `Esc` | Stop the training |
 
-The **Pause** button stops the sound and the clock.
+The **Pause** button stops the sound and the clock. The training also pauses by itself when you enter nothing for 20 seconds after the last character was played. Click **Resume** to carry on.
 
 ## Settings
 
@@ -70,6 +70,8 @@ The **Pause** button stops the sound and the clock.
 | Ask slowly recognised characters more often | on/off | on |
 | Ask frequently missed characters more often | on/off | on |
 | Play the solution after the last failed attempt | on/off | on |
+| Short sound after a correct answer (two high rising notes) | on/off | on |
+| Short sound after a wrong answer (one low buzz) | on/off | on |
 | Exclude characters once mastered | on/off | on |
 | Times correct and fast enough | 1–50 | 10 |
 | Fast enough means under | 0.5–15 s | 3 s |

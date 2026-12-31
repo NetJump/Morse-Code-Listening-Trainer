@@ -251,7 +251,7 @@ const LESSONS = ['ESNO0', 'TQ', 'R5', 'UC', 'D9', 'AL', 'I8', 'X1', 'MY', 'J7', 
 const lessonChars = n => [...LESSONS.slice(0, n).join('')];
 const isLesson = n => { const l = lessonChars(n); return l.length === S.active.length && l.every(c => S.active.includes(c)); };
 const DEFAULTS = { lang:'en', lesson:1, active:lessonChars(1), wpm:20, eff:20, len:1, repeat:1, tone:600, vol:25, pause:1,
-  autoCheck:true, autoNext:true, slow:true, weak:true, playSol:true, excl:true, exN:10, exS:3, exReset:true, legend:false, closed:[], sort:'weak' };
+  autoCheck:true, autoNext:true, slow:true, weak:true, playSol:true, sndOk:true, sndBad:true, excl:true, exN:10, exS:3, exReset:true, legend:false, closed:[], sort:'weak' };
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -298,7 +298,8 @@ const EN = {
   'Geschafft: Alle aktiven Zeichen sitzen und sind ausgeschlossen.': 'Well done: you have mastered all active characters, so they are now excluded.',
   'Training beendet.': 'Training stopped.',
   'Wiederholung {0} von {1}: ': 'Repeat {0} of {1}: ', 'Hör zu …': 'Listen …', 'Was hast du gehört?': 'What did you hear?',
-  'Pause – die Zeit steht still.': 'Paused – the clock is stopped.', 'Weiter geht’s …': 'Here we go …',
+  'Pause – die Zeit steht still.': 'Paused – the clock is stopped.',
+  'Automatisch pausiert – {0} Sekunden keine Antwort.': 'Paused automatically – no answer for {0} seconds.', 'Weiter geht’s …': 'Here we go …',
   '„{0}“ ist nicht aktiviert.': '“{0}” is not active.', ' – ausgeschlossen: {0}': ' – excluded: {0}',
   '✗ Falsch – das Zeichen kommt nochmals': '✗ Wrong – the character will be repeated',
   '✗ {0} falsch – diese Zeichen kommen nochmals': '✗ {0} wrong – these characters will be repeated',
@@ -321,6 +322,8 @@ const EN = {
   'Langsam erkannte Zeichen häufiger abfragen': 'Ask slowly recognised characters more often',
   'Oft falsch gehörte Zeichen häufiger abfragen': 'Ask frequently missed characters more often',
   'Nach dem letzten Fehlversuch die Lösung vorspielen': 'Play the solution after the last failed attempt',
+  'Kurzer Ton bei richtiger Antwort': 'Short sound after a correct answer',
+  'Kurzer Ton bei falscher Antwort': 'Short sound after a wrong answer',
   'Zeichen ausschliessen, sobald sie sitzen': 'Exclude characters once mastered'
 };
 const t = (key, ...args) => (S.lang === 'en' && EN[key] || key).replace(/\{(\d)\}/g, (_, i) => args[i]);
@@ -397,11 +400,30 @@ function play(chars, done) {
   osc.onended = () => { if (voice === v) { voice = null; if (done) done(); } };
   return times;
 }
+// Feedback sounds, short enough to end before the next character and unlike Morse tones:
+// correct = two high rising notes, wrong = one low buzz
+function cue(ok) {
+  if (!ctx || !(ok ? S.sndOk : S.sndBad)) return;
+  const osc = ctx.createOscillator(), env = ctx.createGain(), t = ctx.currentTime + .01, len = ok ? .13 : .16;
+  const peak = (ok ? .5 : .4) * (S.vol / 100) ** 2;
+  osc.type = ok ? 'triangle' : 'sawtooth';
+  osc.frequency.setValueAtTime(ok ? 1319 : 140, t);
+  if (ok) osc.frequency.setValueAtTime(1976, t + .055);
+  env.gain.setValueAtTime(0, t);
+  env.gain.linearRampToValueAtTime(peak, t + .005);
+  env.gain.setValueAtTime(peak, t + len - .03);
+  env.gain.linearRampToValueAtTime(0, t + len);
+  osc.connect(env).connect(ctx.destination);
+  osc.start(t); osc.stop(t + len + .01);
+}
 
 /* ---------- Training flow ----------
    phase: idle | answer | feedback | done */
 let R = null, phase = 'idle', timer = 0, since = 0, pausedAt = 0;
 const later = (f, s) => { clearTimeout(timer); timer = setTimeout(f, s * 1000); };
+// Pauses when nothing is entered for a while. Counts from the end of the playback, every entry starts it again
+const IDLE = 20;
+const watchIdle = () => later(() => { if (phase === 'answer' && !pausedAt && !voice) togglePause(true); }, IDLE);
 
 function pick() {
   const list = pool(), w = weights(list);
@@ -454,10 +476,15 @@ function ask() {
 function listen() {
   const n = R.tries, again = () => n ? t('Wiederholung {0} von {1}: ', n, S.repeat) : '';
   setStatus(() => again() + t('Hör zu …'));
-  const times = play(R.pending.map(i => R.target[i]), () => { if (phase === 'answer') setStatus(() => again() + t('Was hast du gehört?')); });
+  clearTimeout(timer);
+  const times = play(R.pending.map(i => R.target[i]), () => {
+    if (phase !== 'answer') return;
+    setStatus(() => again() + t('Was hast du gehört?'));
+    watchIdle();
+  });
   R.times = R.times || times; // the first playback always counts
 }
-function togglePause() {
+function togglePause(auto) {
   if (phase === 'idle') return;
   if (!pausedAt) {
     pausedAt = performance.now();
@@ -465,7 +492,7 @@ function togglePause() {
     // Interrupted during the first playback with nothing entered yet: timing restarts on resume
     if (phase === 'answer' && !R.tries && !R.input.length && pausedAt < R.times[R.times.length - 1].to) R.times = null;
     stopAudio();
-    setStatus(() => t('Pause – die Zeit steht still.'));
+    setStatus(() => auto ? t('Automatisch pausiert – {0} Sekunden keine Antwort.', IDLE) : t('Pause – die Zeit steht still.'));
   } else {
     const d = performance.now() - pausedAt;
     pausedAt = 0;
@@ -483,12 +510,14 @@ function replay() {
   else if (phase === 'done') { clearTimeout(timer); play(R.target, () => { if (phase === 'done' && S.autoNext) later(next, S.pause); }); }
 }
 function type(c) {
-  if (pausedAt || phase !== 'answer' || R.input.length >= R.pending.length) return;
+  if (pausedAt || phase !== 'answer') return;
+  watchIdle();
+  if (R.input.length >= R.pending.length) return;
   if (c && !S.active.includes(c) && !R.target.includes(c)) { setStatus(() => t('„{0}“ ist nicht aktiviert.', c)); return; }
   R.input.push(c); R.at.push(performance.now());
   if (S.autoCheck && R.input.length === R.pending.length) check(); else render();
 }
-function erase() { if (!pausedAt && phase === 'answer' && R.input.length) { R.input.pop(); R.at.pop(); render(); } }
+function erase() { if (!pausedAt && phase === 'answer' && R.input.length) { R.input.pop(); R.at.pop(); watchIdle(); render(); } }
 
 const statOf = c => ST.chars[c] = ST.chars[c] || { n:0, ok:0, fixed:0, conf:{} };
 /* times: first playback of the character until the correct input, first attempts only (statistics, exclusion)
@@ -535,6 +564,7 @@ function check() {
   if (!R.tries) R.first = R.cells.map(x => x.state);
   save('morse.stats', ST);
   const out = before.filter(isOut), note = () => out.length ? t(' – ausgeschlossen: {0}', out.join(' ')) : '', { target, tries } = R;
+  cue(!wrong.length);
   R.pending = wrong; R.input = [];
   if (wrong.length && R.tries < S.repeat) {
     R.tries++; phase = 'feedback';
@@ -684,6 +714,8 @@ const CHECKS = [
   ['slow', 'Langsam erkannte Zeichen häufiger abfragen'],
   ['weak', 'Oft falsch gehörte Zeichen häufiger abfragen'],
   ['playSol', 'Nach dem letzten Fehlversuch die Lösung vorspielen'],
+  ['sndOk', 'Kurzer Ton bei richtiger Antwort'],
+  ['sndBad', 'Kurzer Ton bei falscher Antwort'],
   ['excl', 'Zeichen ausschliessen, sobald sie sitzen'],
   ['exReset', 'Eine falsche Antwort setzt den Zähler auf null, eine richtige, aber langsame lässt ihn stehen']
 ];
